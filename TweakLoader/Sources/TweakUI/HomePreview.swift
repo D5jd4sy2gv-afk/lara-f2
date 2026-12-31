@@ -118,6 +118,45 @@ struct AppTile: View {
     }
 }
 
+private struct PreviewGridPage: View {
+    let ids: [String]
+    let capacity: Int
+    let index: Int
+    let selected: Int
+    let drag: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    let columns: Int
+    let compact: Bool
+    let expanded: Bool
+    let side: CGFloat
+    let state: HostSnapshot
+    let reduceMotion: Bool
+
+    var body: some View {
+        let position = CGFloat(index - selected) + drag
+        let slice = Array(ids.dropFirst(index * capacity).prefix(capacity))
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns),
+                  spacing: compact ? 3 : (expanded ? 22 : 10)) {
+            ForEach(Array(slice.enumerated()), id: \.element) { i, id in
+                if let data = state.icons.images[id] {
+                    AppTile(id: id, data: data, state: state, size: side)
+                        .rotationEffect(.degrees(state.number(.tilt) * (i.isMultiple(of: 2) ? 1 : -1)))
+                        .offset(y: state.number(.gravity) * (0.3 + 0.7 * abs(sin(Double(i) * 2))))
+                }
+            }
+        }
+        .padding(.horizontal, expanded ? 18 : 12)
+        .frame(width: width, height: height, alignment: expanded ? .top : .center)
+        .offset(y: -state.number(.gravity) * 0.48)
+        .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.46), value: state.number(.gravity))
+        .rotation3DEffect(.degrees(reduceMotion ? 0 : -position * state.number(.rotation) * (state.settings[.reverse] == "true" ? -1 : 1)), axis: (0, 1, 0), perspective: 0.6)
+        .opacity(max(0, 1 - abs(position)))
+        .offset(x: position * width)
+        .accessibilityHidden(index != selected)
+    }
+}
+
 struct HomePreview: View {
     private static let lightWallpaper = wallpaper("solarium_light")
     private static let darkWallpaper = wallpaper("solarium_dark")
@@ -199,28 +238,11 @@ struct HomePreview: View {
                 GeometryReader { area in
                     let w = max(1, area.size.width)
                     let drag = reduceMotion ? 0 : max(-1, min(1, translation / w))
-                    let turn = state.number(.rotation) * (state.settings[.reverse] == "true" ? -1 : 1)
                     ForEach(max(0, selected - 1)...min(pages - 1, selected + 1), id: \.self) { index in
-                        let position = CGFloat(index - selected) + drag
-                        let slice = Array(ids.dropFirst(index * capacity).prefix(capacity))
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns),
-                                  spacing: compact ? 3 : (expanded ? 22 : 10)) {
-                            ForEach(Array(slice.enumerated()), id: \.element) { i, id in
-                                if let data = state.icons.images[id] {
-                                    AppTile(id: id, data: data, state: state, size: side)
-                                        .rotationEffect(.degrees(state.number(.tilt) * (i.isMultiple(of: 2) ? 1 : -1)))
-                                        .offset(y: state.number(.gravity) * (0.3 + 0.7 * abs(sin(Double(i) * 2))))
-                                }
-                            }
-                        }
-                        .padding(.horizontal, expanded ? 18 : 12)
-                        .frame(width: w, height: area.size.height, alignment: expanded ? .top : .center)
-                        .offset(y: -state.number(.gravity) * 0.48)
-                        .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.46), value: state.number(.gravity))
-                        .rotation3DEffect(.degrees(reduceMotion ? 0 : -position * turn), axis: (0, 1, 0), perspective: 0.6)
-                        .opacity(max(0, 1 - abs(position)))
-                        .offset(x: position * w)
-                        .accessibilityHidden(index != selected)
+                        PreviewGridPage(ids: ids, capacity: capacity, index: index, selected: selected,
+                                        drag: drag, width: w, height: area.size.height, columns: columns,
+                                        compact: compact, expanded: expanded, side: side, state: state,
+                                        reduceMotion: reduceMotion)
                     }
                 }
                 .contentShape(Rectangle())
