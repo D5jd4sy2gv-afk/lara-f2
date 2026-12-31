@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "lara/**"
+      - "TweakLoader/**"
       - "lara.xcodeproj/**"
       - ".github/workflows/build-unsigned-ipa.yml"
       - "ipabuild.sh"
